@@ -241,3 +241,29 @@ export function formatTimeAgo(thenMs: number, nowMs: number): string {
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
 }
+
+/** Value returned when a timestamp cannot be formatted (missing, NaN, etc). */
+export const DATE_UNAVAILABLE = "Unavailable";
+
+/**
+ * Formats a timestamp (ms since epoch) that is normally derived from a ledger
+ * close-time estimate. The estimate can be `null`/`undefined` (e.g. before the
+ * first ledger snapshot resolves) or an invalid number, in which case this
+ * returns {@link DATE_UNAVAILABLE} instead of rendering a JS "Invalid Date"
+ * string to the user.
+ */
+export function formatLedgerEstimatedDate(
+  estimateMs: number | null | undefined,
+  options?: Intl.DateTimeFormatOptions
+): string {
+  if (estimateMs === null || estimateMs === undefined || !Number.isFinite(estimateMs)) {
+    return DATE_UNAVAILABLE;
+  }
+  const date = new Date(estimateMs);
+  if (Number.isNaN(date.getTime())) return DATE_UNAVAILABLE;
+  return new Intl.DateTimeFormat(
+    "en-US",
+    options ?? { dateStyle: "medium", timeStyle: "short" }
+  ).format(date);
+}
+
