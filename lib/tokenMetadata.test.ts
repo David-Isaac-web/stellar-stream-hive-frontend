@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TOKEN_DECIMALS, sanitizeDecimals } from "./tokenMetadata";
+import { MAX_TOKEN_DECIMALS, sanitizeDecimals, sanitizeSymbol } from "./tokenMetadata";
+
+describe("sanitizeSymbol", () => {
+  it("trims NUL-byte padding from a fixed-size on-chain slot", () => {
+    expect(sanitizeSymbol("USDC\u0000\u0000\u0000\u0000")).toBe("USDC");
+  });
+
+  it("trims surrounding whitespace padding", () => {
+    expect(sanitizeSymbol("  USDC  ")).toBe("USDC");
+  });
+
+  it("falls back to null when the padded value is empty after trimming", () => {
+    expect(sanitizeSymbol("   \u0000\u0000   ")).toBeNull();
+  });
+
+  it("trims whitespace left exposed right at the length cap", () => {
+    // 12 real chars of padding/whitespace followed by more content beyond
+    // the cap: slicing to MAX_SYMBOL_LENGTH must not leave a trailing space.
+    expect(sanitizeSymbol("ABCDEFGHIJK TOKEN")).toBe("ABCDEFGHIJK");
+  });
+});
 
 describe("sanitizeDecimals", () => {
   it("accepts a plain number", () => {

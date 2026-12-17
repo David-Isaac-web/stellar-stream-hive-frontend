@@ -39,11 +39,18 @@ export function fallbackToken(contractId: string): TokenInfo {
  */
 export function sanitizeSymbol(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
+  // Fixed-size on-chain storage (e.g. a byte32 symbol slot) is commonly
+  // right-padded with NUL bytes or spaces up to its storage width; strip
+  // control/bidi characters first, then trim that padding, before capping
+  // the length, so a padded value like "USDC\u0000\u0000\u0000\u0000"
+  // normalizes to "USDC" instead of being rejected or displayed with
+  // trailing garbage.
   const cleaned = raw
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, "")
     .trim()
-    .slice(0, MAX_SYMBOL_LENGTH);
+    .slice(0, MAX_SYMBOL_LENGTH)
+    .trim();
   return cleaned === "" ? null : cleaned;
 }
 
