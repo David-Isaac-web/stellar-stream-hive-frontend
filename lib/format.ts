@@ -311,3 +311,30 @@ export function formatAbbreviatedTokenAmount(
   return { display: exact, exact, abbreviated: false };
 }
 
+const HOURS_PER_DAY = 24;
+
+/**
+ * Formats an elapsed duration in milliseconds as "Xd Yh Zm", correctly
+ * carrying over past the first day (e.g. 30 hours -> "1d 6h", not "30h" or a
+ * wrapped "6h"). Omits leading zero units (e.g. under a day shows "Yh Zm";
+ * under an hour shows "Zm"), and handles exact day/hour boundaries (e.g.
+ * exactly 24h shows "1d", not "1d 0h 0m" or "24h").
+ */
+export function formatElapsedDuration(elapsedMs: number): string {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return "0m";
+
+  const totalMinutes = Math.floor(elapsedMs / MINUTE_MS);
+  const minutes = totalMinutes % 60;
+  const totalHours = Math.floor(totalMinutes / 60);
+  const hours = totalHours % HOURS_PER_DAY;
+  const days = Math.floor(totalHours / HOURS_PER_DAY);
+
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days}d`);
+  // Only show hours/minutes once they are non-zero, except minutes are
+  // always shown when nothing larger is non-zero (e.g. "0m" for < 1 minute).
+  if (hours > 0) parts.push(`${hours}h`);
+  if (minutes > 0 || parts.length === 0) parts.push(`${minutes}m`);
+
+  return parts.join(" ");
+}
