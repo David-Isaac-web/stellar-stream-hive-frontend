@@ -311,6 +311,19 @@ export function formatAbbreviatedTokenAmount(
   return { display: exact, exact, abbreviated: false };
 }
 
+/**
+ * Formats a base-unit amount for a "copy to clipboard" action, preserving
+ * every decimal digit of precision (unlike the abbreviated/rounded display
+ * value from {@link formatAbbreviatedTokenAmount} or {@link formatTokenAmount}
+ * with a reduced `maxDecimals`). The result is a plain, ungrouped decimal
+ * string that round-trips through {@link parseAmountToBaseUnits} back to the
+ * exact same BigInt, for tokens with zero, seven, or higher decimal
+ * precision.
+ */
+export function formatBaseUnitsForCopy(amount: bigint, decimals: number = STROOP_DECIMALS): string {
+  return formatBaseUnits(amount, decimals, { maxDecimals: decimals, minDecimals: 0, grouped: false });
+}
+
 const HOURS_PER_DAY = 24;
 
 /**
