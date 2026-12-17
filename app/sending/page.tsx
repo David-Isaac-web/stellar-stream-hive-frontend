@@ -67,11 +67,14 @@ export default function SendingPage() {
     );
   }
 
-  const activeStreams = streams.filter(
+  const isFiltered = filter !== "all" || query.trim() !== "";
+  const totalsSource = isFiltered ? visibleStreams : streams;
+  const activeStreams = totalsSource.filter(
     (s) => s.status === "active" || s.status === "cliff" || s.status === "scheduled"
   );
   const outgoingByToken = groupOutgoingByToken(activeStreams);
   const hasSingleToken = outgoingByToken.length === 1;
+  const totalsScopeLabel = isFiltered ? "Filtered total (current view)" : "Total outgoing commitment (full wallet)";
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -84,24 +87,24 @@ export default function SendingPage() {
           <RefreshButton onRefresh={refetch} isLoading={isLoading} lastUpdatedAt={lastUpdatedAt} />
           {isLoading ? (
             <div className="card px-5 py-3 text-right" aria-busy="true">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <div className="mt-1 flex justify-end">
                 <Spinner />
               </div>
             </div>
           ) : error ? (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <p className="text-sm text-muted">Unavailable</p>
             </div>
           ) : outgoingByToken.length === 0 ? (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <p className="text-sm text-muted">No live streams</p>
             </div>
           ) : hasSingleToken ? (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <p className="mono-tabular text-xl font-bold text-primary">
                 {formatTokenAmount(
                   outgoingByToken[0]?.amount ?? 0n,
@@ -113,7 +116,7 @@ export default function SendingPage() {
             </div>
           ) : (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment (per token)</p>
+              <p className="text-xs text-muted">{isFiltered ? "Filtered total (per token, current view)" : "Total outgoing commitment (per token, full wallet)"}</p>
               <ul className="mt-1 space-y-0.5">
                 {outgoingByToken.map((group) => (
                   <li key={group.contractId} className="mono-tabular text-sm font-bold text-primary">
