@@ -267,3 +267,47 @@ export function formatLedgerEstimatedDate(
   ).format(date);
 }
 
+/** Default threshold above which {@link formatAbbreviatedTokenAmount} abbreviates. */
+export const DEFAULT_ABBREVIATION_THRESHOLD = 100_000;
+
+/**
+ * Formats a base-unit amount as an abbreviated token balance (e.g. "1.2K",
+ * "3.4M") once the human (decimal) value reaches `threshold`, which defaults
+ * to {@link DEFAULT_ABBREVIATION_THRESHOLD} but can be overridden per caller
+ * (e.g. a denser table view vs. a prominent balance display). Below the
+ * threshold the exact, non-abbreviated string is returned. The full,
+ * non-abbreviated string is always returned alongside it as `exact` so
+ * callers can keep an accessible exact representation (e.g. via `title` or
+ * `aria-label`) even when the abbreviated form is shown.
+ */
+export function formatAbbreviatedTokenAmount(
+  amount: bigint,
+  decimals: number = STROOP_DECIMALS,
+  threshold: number = DEFAULT_ABBREVIATION_THRESHOLD
+): { display: string; exact: string; abbreviated: boolean } {
+  const exact = formatBaseUnits(amount, decimals);
+  const factor = decimalsFactor(decimals);
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  const whole = Number(abs / factor) + Number(abs % factor) / Number(factor);
+
+  if (whole < threshold) {
+    return { display: exact, exact, abbreviated: false };
+  }
+
+  const units: [number, string][] = [
+    [1_000_000_000, "B"],
+    [1_000_000, "M"],
+    [1_000, "K"],
+  ];
+  for (const [unitValue, suffix] of units) {
+    if (whole >= unitValue) {
+      const scaled = whole / unitValue;
+      const display = `${negative ? "-" : ""}${scaled.toFixed(scaled < 10 ? 2 : 1)}${suffix}`;
+      return { display, exact, abbreviated: true };
+    }
+  }
+
+  return { display: exact, exact, abbreviated: false };
+}
+
