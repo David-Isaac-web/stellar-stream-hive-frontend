@@ -84,6 +84,11 @@ export default function SendingPage() {
           <p className="mt-1 text-muted">Streams where your connected wallet is the sender.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          {!isLoading && !error && streams.length > 0 && (
+            <Link href="/streams/new" className="btn-primary">
+              Create a stream
+            </Link>
+          )}
           <RefreshButton onRefresh={refetch} isLoading={isLoading} lastUpdatedAt={lastUpdatedAt} />
           {isLoading ? (
             <div className="card px-5 py-3 text-right" aria-busy="true">
