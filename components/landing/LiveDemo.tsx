@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { LiveBalance } from "@/components/stream/LiveBalance";
 import { StreamProgress } from "@/components/stream/StreamProgress";
-import { AVERAGE_LEDGER_SECONDS } from "@/lib/streaming";
+import { AVERAGE_LEDGER_SECONDS, estimateCurrentLedger } from "@/lib/streaming";
 import type { LedgerSnapshot } from "@/lib/stellar";
 import { formatNumber } from "@/lib/format";
 
@@ -13,31 +13,66 @@ const DEMO_DURATION_DAYS = 30;
 const DEMO_ELAPSED_DAYS = 4.5; // how far "into" the demo stream we start, purely for a compelling initial view
 const DEMO_REFERENCE_LEDGER = 1_000_000;
 
+function daysToLedgers(days: number): number {
+  return Math.floor((days * 86400) / AVERAGE_LEDGER_SECONDS);
+}
+
 /**
  * A purely client-side, no-wallet-required simulation of a stream accruing,
  * used on the landing page to demonstrate the product's signature feel. This
  * is clearly labeled as a demo and never touches the network or real data.
+ *
+ * Supports manual pause/resume: pausing freezes the simulated ledger at its
+ * current estimated position; resuming re-anchors the reference to "now" at
+ * that same position so time picks back up without jumping.
  */
 export function LiveDemo() {
-  const [reference] = useState<LedgerSnapshot>(() => ({
+  const [reference, setReference] = useState<LedgerSnapshot>(() => ({
     ledger: DEMO_REFERENCE_LEDGER,
     timestampMs: Date.now(),
   }));
+  const [isPaused, setIsPaused] = useState(false);
 
-  const elapsedLedgers = Math.floor((DEMO_ELAPSED_DAYS * 86400) / AVERAGE_LEDGER_SECONDS);
-  const totalDurationLedgers = Math.floor((DEMO_DURATION_DAYS * 86400) / AVERAGE_LEDGER_SECONDS);
-  const startLedger = reference.ledger - elapsedLedgers;
+  const elapsedLedgers = daysToLedgers(DEMO_ELAPSED_DAYS);
+  const totalDurationLedgers = daysToLedgers(DEMO_DURATION_DAYS);
+  const baseStartLedger = DEMO_REFERENCE_LEDGER - elapsedLedgers;
+  const startLedger = baseStartLedger + (reference.ledger - DEMO_REFERENCE_LEDGER);
   const endLedger = startLedger + totalDurationLedgers;
+
+  function togglePause() {
+    if (isPaused) {
+      // Resume: re-anchor "now" to the frozen position so the clock picks up
+      // from where it left off instead of jumping ahead.
+      setReference((prev) => ({ ledger: prev.ledger, timestampMs: Date.now() }));
+      setIsPaused(false);
+    } else {
+      // Pause: snapshot the current estimated ledger as the new fixed point.
+      const frozenLedger = estimateCurrentLedger({
+        lastKnownLedger: reference.ledger,
+        lastKnownLedgerTimestampMs: reference.timestampMs,
+      });
+      setReference({ ledger: frozenLedger, timestampMs: Date.now() });
+      setIsPaused(true);
+    }
+  }
 
   return (
     <div className="card border-accent/20 bg-gradient-to-br from-surface to-accent/5">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-white">Demo salary stream</p>
           <p className="text-xs text-muted">
             {formatNumber(DEMO_TOTAL_XLM)} XLM over {DEMO_DURATION_DAYS} days · simulated, no wallet needed
           </p>
         </div>
+        <button
+          type="button"
+          onClick={togglePause}
+          aria-pressed={isPaused}
+          className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
+        >
+          {isPaused ? "Resume demo" : "Pause demo"}
+        </button>
       </div>
 
       <LiveBalance
@@ -47,6 +82,7 @@ export function LiveDemo() {
         endLedger={endLedger}
         tokenSymbol="XLM"
         simulatedReference={reference}
+        enabled={!isPaused}
         label="Accrued so far"
       />
 
@@ -58,6 +94,7 @@ export function LiveDemo() {
           endLedger={endLedger}
           tokenSymbol="XLM"
           simulatedReference={reference}
+          enabled={!isPaused}
         />
       </div>
     </div>
