@@ -126,7 +126,15 @@ export function ConnectButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button type="button" onClick={wallet.connect} disabled={wallet.isConnecting} className="btn-primary text-sm">
+      <button
+        type="button"
+        onClick={wallet.connect}
+        disabled={wallet.isConnecting}
+        aria-busy={wallet.isConnecting}
+        data-state={wallet.isConnecting ? "pending" : "ready"}
+        aria-label={wallet.isConnecting ? "Waiting for wallet permission" : undefined}
+        className="btn-primary text-sm"
+      >
         {wallet.isConnecting ? (
           <>
             <Spinner size="sm" decorative /> {WALLET_CONNECTING}
@@ -135,6 +143,11 @@ export function ConnectButton() {
           WALLET_CONNECT_BUTTON
         )}
       </button>
+      {wallet.isConnecting && (
+        <span role="status" className="max-w-[220px] text-right text-xs text-muted">
+          Approve the request in your wallet. This control returns to normal when you answer.
+        </span>
+      )}
       {wallet.error && <span className="max-w-[220px] text-right text-xs text-danger">{wallet.error}</span>}
     </div>
   );
