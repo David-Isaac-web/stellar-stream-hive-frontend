@@ -3,6 +3,7 @@
 import type { ClipboardEvent } from "react";
 import { isValidRecipientAddress } from "@/lib/stellar";
 import { checkRecipientNotSender } from "@/lib/validation";
+import { RecipientPicker } from "@/components/create/RecipientPicker";
 
 export interface RecipientInputProps {
   value: string;
@@ -67,6 +68,7 @@ export function RecipientInput({ value, onChange, senderAddress = null }: Recipi
         </p>
       )}
       {touched && isValid && <p className="mt-1.5 text-xs text-primary">Valid Stellar address.</p>}
+      <RecipientPicker onSelect={onChange} />
     </div>
   );
 }
