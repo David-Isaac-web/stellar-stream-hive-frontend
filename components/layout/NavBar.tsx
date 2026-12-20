@@ -41,6 +41,22 @@ export function NavBar() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
 
+  // Resizing to the desktop layout while the drawer is open hides it: close it, and if focus was
+  // inside it, move focus to a visible desktop link instead of leaving it on a hidden control.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const query = window.matchMedia("(min-width: 768px)");
+    const onChange = () => {
+      if (!query.matches) return;
+      const drawer = document.getElementById(MOBILE_MENU_ID);
+      const focusWasInside = Boolean(drawer?.contains(document.activeElement)) || document.activeElement === toggleRef.current;
+      setMobileOpen(false);
+      if (focusWasInside) document.querySelector<HTMLElement>("header nav a")?.focus();
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [mobileOpen]);
+
   // The saved theme is read after mount (the server cannot know it) and follows changes made in
   // other open tabs.
   useEffect(() => {
