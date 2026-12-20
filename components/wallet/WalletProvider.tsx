@@ -287,6 +287,21 @@ export function WalletProvider({ children }: WalletProviderProps) {
     };
   }, []);
 
+  // Returning to a tab can mean the user switched account (or revoked access) in Freighter
+  // meanwhile, so compare the wallet's address with ours and update dependent views if it differs.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isFreighterInstalled) return;
+    const reconcile = () => {
+      if (document.visibilityState === 'visible') void refreshWallet();
+    };
+    document.addEventListener('visibilitychange', reconcile);
+    window.addEventListener('focus', reconcile);
+    return () => {
+      document.removeEventListener('visibilitychange', reconcile);
+      window.removeEventListener('focus', reconcile);
+    };
+  }, [isFreighterInstalled, refreshWallet]);
+
   const value = useMemo<UseWalletResult>(
     () => {
       const isConnected = publicKey !== null;
