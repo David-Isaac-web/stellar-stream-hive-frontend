@@ -48,6 +48,10 @@ To commit without the hook (for example, while rebasing), set `HUSKY=0` for that
 You'll need the [Freighter](https://www.freighter.app/) browser extension to exercise
 wallet-connected flows locally, set to **Testnet**.
 
+The CSP is currently report-only. When changing CSP-sensitive code or wallet integration,
+open the app with Freighter installed, connect the wallet, and inspect browser console CSP
+violations. Do not enforce the policy until the report shows no unexpected violations.
+
 Contract-calling features (create/withdraw/cancel a stream) require
 `NEXT_PUBLIC_STREAM_CONTRACT_ID` (and friends) to point at a real deployed contract. If you're
 only working on UI/UX that doesn't touch live contract state, you can leave these unset — the
@@ -104,6 +108,12 @@ The app shows real streams only when it can reach an indexer API. To try the ful
 
 ## Development guidelines
 
+- **Keep the changelog current:** add a concise entry under `CHANGELOG.md`
+  `[Unreleased]` for any user-visible feature, behavior change, accessibility fix,
+  security improvement, or migration note. Add an entry in the same change or pull
+  request that introduces the behavior; do not wait for a release. Use `Added`,
+  `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security` as appropriate.
+  Dependency-only maintenance and test-only changes usually do not need an entry.
 - **TypeScript strictness**: the project builds with `strict: true`. Please don't introduce
   `any` where a real type is available.
 - **Token amounts are BigInt, always.** Never represent a stroop/base-unit amount as a JS
