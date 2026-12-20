@@ -1,8 +1,9 @@
 "use client";
 
 import { formatDistanceStrict } from "date-fns";
-import { formatBaseUnits, formatRateFromBaseUnits } from "@/lib/format";
+import { formatBaseUnits, formatRateFromBaseUnits, formatTokenAmount } from "@/lib/format";
 import { checkAmount } from "@/lib/validation";
+import { AVERAGE_LEDGER_SECONDS } from "@/lib/streaming";
 import type { TokenInfo } from "@/types";
 
 export interface StreamPreviewProps {
@@ -32,6 +33,9 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, cl
   const totalAmount = amountCheck.baseUnits;
   const rate = formatRateFromBaseUnits(totalAmount, durationSeconds, token.symbol, token.decimals);
   const durationLabel = formatDistanceStrict(endDate, startDate);
+  // Duration and rate per ledger come from the same dates, so they always change together.
+  const durationLedgers = Math.max(1, Math.round(durationSeconds / AVERAGE_LEDGER_SECONDS));
+  const perLedger = formatTokenAmount(totalAmount / BigInt(durationLedgers), token.symbol, token.decimals, token.decimals);
 
   return (
     <div className="card border-primary/20 bg-primary/5">
@@ -49,6 +53,8 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, cl
           value={formatBaseUnits(totalAmount, token.decimals, { grouped: true }) + ` ${token.symbol}`}
         />
         <SummaryRow label="Duration" value={durationLabel} />
+        <SummaryRow label="Duration (ledgers, estimated)" value={`≈ ${durationLedgers.toLocaleString()}`} />
+        <SummaryRow label="Rate per ledger" value={perLedger} />
         <SummaryRow label="Starts" value={startDate.toLocaleString()} />
         {cliffDate && <SummaryRow label="Cliff (first claim)" value={cliffDate.toLocaleString()} />}
         {!cliffDate && <SummaryRow label="First claim" value={`${startDate.toLocaleString()} (the start)`} />}
