@@ -127,7 +127,12 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
               id="token-contract"
               type="text"
               value={token.contractId}
-              onChange={(e) => onTokenChange({ ...token, contractId: e.target.value.trim() })}
+              onChange={(e) => {
+                // Drop the previous token's detection result at once so its "Detected ..."
+                // line and read-only fields are not shown for the new address.
+                setDetection("idle");
+                onTokenChange({ ...token, contractId: e.target.value.trim() });
+              }}
               placeholder="C..."
               spellCheck={false}
               aria-invalid={contractIdInvalid}
@@ -140,7 +145,9 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
               </p>
             )}
             {detection === "checking" && (
-              <p className="mt-1.5 text-xs text-muted">Reading token details from the contract…</p>
+              <p className="mt-1.5 text-xs text-muted" aria-live="polite">
+                Reading token details from the contract… (details of the previous token are cleared)
+              </p>
             )}
             {detected && (
               <p className="mt-1.5 text-xs text-primary">
