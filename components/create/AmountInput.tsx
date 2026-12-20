@@ -63,7 +63,14 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
 
   const detected = detection === "detected";
   const amountCheck = amount.trim() === "" ? null : checkAmount(amount, token.decimals);
-  const amountError = amountCheck && !amountCheck.ok ? amountCheck.reason : null;
+  // After switching to a token with fewer decimals the amount stays in the field; say exactly
+  // which precision to correct instead of only reporting it invalid.
+  const fractionDigits = amount.includes(".") ? amount.split(".")[1]!.length : 0;
+  const precisionHint =
+    amountCheck && !amountCheck.ok && fractionDigits > token.decimals
+      ? `${token.symbol || "This token"} allows ${token.decimals} decimal place${token.decimals === 1 ? "" : "s"}; your amount has ${fractionDigits}. Remove ${fractionDigits - token.decimals} digit${fractionDigits - token.decimals === 1 ? "" : "s"} after the decimal point.`
+      : null;
+  const amountError = precisionHint ?? (amountCheck && !amountCheck.ok ? amountCheck.reason : null);
   const amountIsValid = amountError === null;
 
   const contractIdInvalid = token.contractId !== "" && !isValidStellarAddress(token.contractId, "contract");
