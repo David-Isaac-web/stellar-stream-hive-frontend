@@ -64,11 +64,14 @@ export default function SendingPage() {
     );
   }
 
-  // "In-progress" commitment covers streams actively accruing (active/cliff) only; scheduled
-  // (not-yet-started) streams get their own total below so the two aren't blended together.
-  const activeStreams = streams.filter((s) => s.status === "active" || s.status === "cliff");
+  const isFiltered = filter !== "all" || query.trim() !== "";
+  const totalsSource = isFiltered ? visibleStreams : streams;
+  const activeStreams = totalsSource.filter(
+    (s) => s.status === "active" || s.status === "cliff" || s.status === "scheduled"
+  );
   const outgoingByToken = groupOutgoingByToken(activeStreams);
   const hasSingleToken = outgoingByToken.length === 1;
+  const totalsScopeLabel = isFiltered ? "Filtered total (current view)" : "Total outgoing commitment (full wallet)";
 
   const scheduledByToken = groupScheduledByToken(streams);
   const hasSingleScheduledToken = scheduledByToken.length === 1;
@@ -83,27 +86,32 @@ export default function SendingPage() {
           <p className="mt-1 text-muted">Streams where your connected wallet is the sender.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          {!isLoading && !error && streams.length > 0 && (
+            <Link href="/streams/new" className="btn-primary">
+              Create a stream
+            </Link>
+          )}
           <RefreshButton onRefresh={refetch} isLoading={isLoading} lastUpdatedAt={lastUpdatedAt} />
           {isLoading ? (
             <div className="card px-5 py-3 text-right" aria-busy="true">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <div className="mt-1 flex justify-end">
                 <Spinner />
               </div>
             </div>
           ) : error ? (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <p className="text-sm text-muted">Unavailable</p>
             </div>
           ) : outgoingByToken.length === 0 ? (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <p className="text-sm text-muted">No live streams</p>
             </div>
           ) : hasSingleToken ? (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment</p>
+              <p className="text-xs text-muted">{totalsScopeLabel}</p>
               <p className="mono-tabular text-xl font-bold text-primary">
                 {formatTokenAmount(
                   outgoingByToken[0]?.amount ?? 0n,
@@ -115,7 +123,7 @@ export default function SendingPage() {
             </div>
           ) : (
             <div className="card px-5 py-3 text-right">
-              <p className="text-xs text-muted">Total outgoing commitment (per token)</p>
+              <p className="text-xs text-muted">{isFiltered ? "Filtered total (per token, current view)" : "Total outgoing commitment (per token, full wallet)"}</p>
               <ul className="mt-1 space-y-0.5">
                 {outgoingByToken.map((group) => (
                   <li key={group.contractId} className="mono-tabular text-sm font-bold text-primary">
