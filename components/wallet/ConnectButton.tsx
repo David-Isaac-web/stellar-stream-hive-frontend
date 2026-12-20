@@ -105,9 +105,9 @@ export function ConnectButton() {
             ref={menuRef}
             role="menu"
             tabIndex={-1}
-            className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-surface p-1 shadow-xl outline-none"
+            className="absolute right-0 z-20 mt-2 w-48 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-surface p-1 shadow-xl outline-none"
           >
-            <div className="px-3 py-2 text-xs text-muted">{wallet.network ?? WALLET_UNKNOWN_NETWORK}</div>
+            <div className="break-words px-3 py-2 text-xs text-muted">{wallet.network ?? WALLET_UNKNOWN_NETWORK}</div>
             <button
               type="button"
               role="menuitem"
