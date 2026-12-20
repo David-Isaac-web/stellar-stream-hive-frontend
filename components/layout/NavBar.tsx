@@ -73,7 +73,7 @@ export function NavBar() {
           </span>
         )}
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {LINKS.map((link) => (
             <Link
               key={link.href}
@@ -106,7 +106,7 @@ export function NavBar() {
             ref={toggleRef}
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-muted hover:text-white md:hidden"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-muted hover:text-white lg:hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
             aria-controls={MOBILE_MENU_ID}
@@ -125,7 +125,7 @@ export function NavBar() {
       </div>
 
       {mobileOpen && (
-        <nav ref={drawerRef} id={MOBILE_MENU_ID} className="flex flex-col gap-1 border-t border-border px-4 py-3 md:hidden">
+        <nav ref={drawerRef} id={MOBILE_MENU_ID} className="flex flex-col gap-1 border-t border-border px-4 py-3 lg:hidden">
           {LINKS.map((link) => (
             <Link
               key={link.href}
