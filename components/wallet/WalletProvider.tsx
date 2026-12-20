@@ -22,6 +22,9 @@ export type WalletContextValue = UseWalletResult;
 
 export const WalletContext = createContext<WalletContextValue | null>(null);
 
+/** Written when the user disconnects, so other open tabs of this origin disconnect too. */
+const DISCONNECT_KEY = 'stellar-stream-hive:wallet-disconnect';
+
 export interface WalletProviderProps {
   children: ReactNode;
 }
@@ -36,6 +39,8 @@ export function WalletProvider({ children }: WalletProviderProps) {
   const [hydrated, setHydrated] = useState(false);
   const watcherRef = useRef<(() => void) | null>(null);
   const networkRef = useRef<string | null>(null);
+  // True after a manual disconnect, so a tab refresh does not silently reconnect the account.
+  const manuallyDisconnectedRef = useRef(false);
 
   const checkFreighterInstalled = useCallback(async () => {
     try {
@@ -60,6 +65,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
   }, []);
 
   const connect = useCallback(async () => {
+    manuallyDisconnectedRef.current = false;
     setIsConnecting(true);
     setError(null);
     try {
@@ -111,6 +117,8 @@ export function WalletProvider({ children }: WalletProviderProps) {
   }, []);
 
   const disconnect = useCallback(() => {
+    manuallyDisconnectedRef.current = true;
+    localStorage.setItem(DISCONNECT_KEY, String(Date.now()));
     setPublicKey(null);
     setNetwork(null);
     setError(null);
@@ -121,6 +129,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
   }, []);
 
   const refreshWallet = useCallback(async () => {
+    if (manuallyDisconnectedRef.current) return;
     try {
       const freighter = (window as unknown as {
         freighter?: {
@@ -285,6 +294,20 @@ export function WalletProvider({ children }: WalletProviderProps) {
     return () => {
       watcherRef.current?.();
     };
+  }, []);
+
+  // A disconnect in another tab of this origin clears the account here too.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== DISCONNECT_KEY || !event.newValue) return;
+      manuallyDisconnectedRef.current = true;
+      setPublicKey(null);
+      setNetwork(null);
+      setError(null);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Returning to a tab can mean the user switched account (or revoked access) in Freighter
