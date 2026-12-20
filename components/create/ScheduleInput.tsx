@@ -179,6 +179,11 @@ export function ScheduleInput({
               onChange={(e) => e.target.value && onCliffDateChange(new Date(e.target.value))}
               className="input-field"
             />
+            {cliffDate && cliffDate.getTime() >= startDate.getTime() && (
+              <p className="mt-1 text-xs text-muted" data-testid="cliff-delay">
+                Cliff delay: {formatDistanceStrict(cliffDate, startDate)} after the start
+              </p>
+            )}
             {cliffDate && <p className="mt-1 text-xs text-muted">{ledgerLabel(cliffDate)}</p>}
           </div>
         )}
