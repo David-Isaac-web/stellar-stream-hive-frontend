@@ -20,6 +20,10 @@ export function NavBar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL;
+  // On nested routes (for example /streams/new/...) the section's link keeps an active state:
+  // "page" for the exact route, "true" for a route inside it.
+  const currentFor = (href: string): "page" | "true" | undefined =>
+    pathname === href ? "page" : pathname.startsWith(`${href}/`) ? "true" : undefined;
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -56,9 +60,9 @@ export function NavBar() {
             <Link
               key={link.href}
               href={link.href}
-              aria-current={pathname === link.href ? "page" : undefined}
+              aria-current={currentFor(link.href)}
               className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-                pathname === link.href ? "bg-surface text-white" : "text-muted hover:text-white"
+                currentFor(link.href) ? "bg-surface text-white" : "text-muted hover:text-white"
               }`}
             >
               {link.label}
@@ -109,9 +113,9 @@ export function NavBar() {
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              aria-current={pathname === link.href ? "page" : undefined}
+              aria-current={currentFor(link.href)}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                pathname === link.href ? "bg-surface text-white" : "text-muted hover:text-white"
+                currentFor(link.href) ? "bg-surface text-white" : "text-muted hover:text-white"
               }`}
             >
               {link.label}
