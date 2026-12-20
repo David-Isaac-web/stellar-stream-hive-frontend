@@ -25,6 +25,15 @@ export const WalletContext = createContext<WalletContextValue | null>(null);
 /** Written when the user disconnects, so other open tabs of this origin disconnect too. */
 const DISCONNECT_KEY = 'stellar-stream-hive:wallet-disconnect';
 
+/** Storage can throw (blocked cookies, private mode, quota); the wallet UI must work without it. */
+function safeSetItem(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable: disconnect still works in this tab, it just is not shared.
+  }
+}
+
 export interface WalletProviderProps {
   children: ReactNode;
 }
@@ -118,7 +127,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
 
   const disconnect = useCallback(() => {
     manuallyDisconnectedRef.current = true;
-    localStorage.setItem(DISCONNECT_KEY, String(Date.now()));
+    safeSetItem(DISCONNECT_KEY, String(Date.now()));
     setPublicKey(null);
     setNetwork(null);
     setError(null);
