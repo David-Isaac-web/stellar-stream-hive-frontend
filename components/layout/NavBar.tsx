@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { NetworkBadge } from "@/components/wallet/NetworkBadge";
 import { NETWORK_NOTICE_LABEL } from "@/lib/stellar";
+import { getCurrentTheme, setTheme, subscribeToThemeChanges, type Theme } from "@/lib/theme";
 
 const LINKS = [
   { href: "/streams/new", label: "Create Stream" },
@@ -19,6 +20,7 @@ export function NavBar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const [theme, setThemeState] = useState<Theme>("dark");
   const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL;
   // On nested routes (for example /streams/new/...) the section's link keeps an active state:
   // "page" for the exact route, "true" for a route inside it.
@@ -38,6 +40,13 @@ export function NavBar() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
+
+  // The saved theme is read after mount (the server cannot know it) and follows changes made in
+  // other open tabs.
+  useEffect(() => {
+    setThemeState(getCurrentTheme());
+    return subscribeToThemeChanges(setThemeState);
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur">
@@ -82,6 +91,18 @@ export function NavBar() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              const next: Theme = theme === "dark" ? "light" : "dark";
+              setTheme(next);
+              setThemeState(next);
+            }}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-xs text-muted hover:text-white"
+          >
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
           <NetworkBadge />
           <ConnectButton />
           <button
