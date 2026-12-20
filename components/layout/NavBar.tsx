@@ -36,6 +36,12 @@ export function NavBar() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
 
+  // Browser Back and Forward change the pathname without clicking a link in the drawer, so close
+  // it whenever the route changes; the active link then shows the new destination.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
   // Opening the drawer closes the wallet menu (and the reverse), and focus moves into the drawer.
   useEffect(() => {
     if (!mobileOpen) return;
