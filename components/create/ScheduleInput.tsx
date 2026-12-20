@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { addDays } from "date-fns";
 import { fetchLatestLedgerSnapshot, type LedgerSnapshot } from "@/lib/stellar";
 import { dateToEstimatedLedger } from "@/lib/streaming";
-import { formatUtcOffset } from "@/lib/format";
 import { ONE_DAY_MS } from "@/lib/constants";
+import { ambiguousInstants, checkLocalTime } from "@/lib/localTime";
 import { formatNumber, formatUtcOffset } from "@/lib/format";
 
 const DURATION_PRESETS_DAYS = [7, 14, 30, 90, 180, 365];
@@ -76,6 +76,49 @@ export function ScheduleInput({
       ? "Start date is in the past — the recipient will immediately see some balance already streamed."
       : null;
 
+  // A nonexistent local time (spring forward) is refused instead of silently shifted, and a
+  // repeated one (fall back) lets the user choose which of the two instants they mean.
+  const [timeErrors, setTimeErrors] = useState<Record<string, string>>({});
+  function applyLocalValue(field: string, value: string, apply: (date: Date) => void) {
+    if (!value) return;
+    if (checkLocalTime(value).kind === "nonexistent") {
+      setTimeErrors((prev) => ({ ...prev, [field]: "That local time does not exist: clocks skip forward then. Pick a different time." }));
+      return;
+    }
+    setTimeErrors((prev) => ({ ...prev, [field]: "" }));
+    apply(new Date(value));
+  }
+
+  function renderTimeNotice(field: string, date: Date, apply: (date: Date) => void) {
+    const ambiguous = ambiguousInstants(date);
+    return (
+      <>
+        {timeErrors[field] && (
+          <p role="alert" className="mt-1 text-xs text-danger">
+            {timeErrors[field]}
+          </p>
+        )}
+        {ambiguous && (
+          <div role="group" aria-label="Repeated local hour" className="mt-1 text-xs text-warning">
+            This local time happens twice (clocks go back). Which one?
+            {[ambiguous.first, ambiguous.second].map((option, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={date.getTime() === option.getTime()}
+                onClick={() => apply(option)}
+                className="ml-2 rounded border border-border px-2 py-0.5"
+              >
+                {i === 0 ? "First" : "Second"}
+                {formatUtcOffset(option) ? ` (${formatUtcOffset(option)})` : ""}
+              </button>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  }
+
   const utcOffset = isMounted ? formatUtcOffset(startDate) : null;
 
   function ledgerLabel(date: Date): string {
@@ -95,9 +138,10 @@ export function ScheduleInput({
             id="start-date"
             type="datetime-local"
             value={toLocalInputValue(startDate)}
-            onChange={(e) => e.target.value && onStartDateChange(new Date(e.target.value))}
+            onChange={(e) => applyLocalValue("start", e.target.value, onStartDateChange)}
             className="input-field"
           />
+          {renderTimeNotice("start", startDate, onStartDateChange)}
           <p className="mt-1 text-xs text-muted">{ledgerLabel(startDate)}</p>
         </div>
         <div>
@@ -108,7 +152,7 @@ export function ScheduleInput({
             id="end-date"
             type="datetime-local"
             value={toLocalInputValue(endDate)}
-            onChange={(e) => e.target.value && onEndDateChange(new Date(e.target.value))}
+            onChange={(e) => applyLocalValue("end", e.target.value, onEndDateChange)}
             className="input-field"
           />
           <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Duration presets">
@@ -132,6 +176,7 @@ export function ScheduleInput({
               );
             })}
           </div>
+          {renderTimeNotice("end", endDate, onEndDateChange)}
           <p className="mt-1 text-xs text-muted">{ledgerLabel(endDate)}</p>
         </div>
       </div>
@@ -159,9 +204,10 @@ export function ScheduleInput({
               id="cliff-date"
               type="datetime-local"
               value={toLocalInputValue(cliffDate ?? startDate)}
-              onChange={(e) => e.target.value && onCliffDateChange(new Date(e.target.value))}
+              onChange={(e) => applyLocalValue("cliff", e.target.value, onCliffDateChange)}
               className="input-field"
             />
+            {cliffDate && renderTimeNotice("cliff", cliffDate, onCliffDateChange)}
             {cliffDate && <p className="mt-1 text-xs text-muted">{ledgerLabel(cliffDate)}</p>}
           </div>
         )}
