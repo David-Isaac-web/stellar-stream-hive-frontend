@@ -5,6 +5,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { fetchStreamById } from "@/lib/api";
 import { fetchStreamOnChain, isStreamContractConfigured } from "@/lib/contracts";
 import type { Stream } from "@/types";
+import { useWallet } from "@/hooks/useWallet";
 
 export interface UseStreamResult {
   stream: Stream | null;
@@ -13,6 +14,8 @@ export interface UseStreamResult {
   /** True when the stream couldn't be found but the ID looks well-formed — likely still pending in the indexer. */
   pendingIndex: boolean;
   notConfigured: boolean;
+  /** True when a background refresh failed but `stream` is still the last successful snapshot. */
+  isStaleData: boolean;
   refetch: () => Promise<void>;
 }
 
@@ -53,7 +56,7 @@ export function useStream(id: string): UseStreamResult {
       }
       return fromChain;
     },
-    [id]
+    [id, publicKey]
   );
 
   // A well-formed numeric ID that simply hasn't shown up yet is most likely a

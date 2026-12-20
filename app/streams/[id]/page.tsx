@@ -93,7 +93,15 @@ export default function StreamDetailPage({ params }: { params: Promise<{ id: str
   if (error || !stream) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
-        <ErrorState message={error ?? "Stream not found."} onRetry={refetch} />
+        <ErrorState message={error} onRetry={refetch} />
+      </div>
+    );
+  }
+
+  if (!stream) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+        <ErrorState message="Stream not found." onRetry={refetch} />
       </div>
     );
   }
@@ -138,9 +146,21 @@ export default function StreamDetailPage({ params }: { params: Promise<{ id: str
         </div>
       </div>
 
+      {isStaleData && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 text-sm text-muted">
+          <span>Showing the last successful snapshot — the most recent refresh failed.</span>
+          <button onClick={refetch} className="font-semibold text-accent underline">
+            Retry
+          </button>
+        </div>
+      )}
+
       {stream.status === "scheduled" && (
         <StartsInCountdown startTime={stream.startTime} className="mb-2 block text-sm text-muted" />
       )}
+      {/* Public stream metadata (balance, timeline, parties) stays fully visible to a
+          disconnected observer; only the role-gated withdraw/cancel controls below
+          are hidden until a wallet identifies the sender or recipient. */}
       <StreamDetails stream={stream} isActive={isActive} />
       <StreamActions
         stream={stream}
@@ -149,7 +169,16 @@ export default function StreamDetailPage({ params }: { params: Promise<{ id: str
         onCancelled={refetch}
       />
       {!wallet.isConnected && (
-        <p className="mt-4 text-sm text-muted">Connect your wallet to withdraw or manage this stream.</p>
+        <p className="mt-4 text-sm text-muted">
+          Viewing as a disconnected observer. Connect the sender&apos;s or recipient&apos;s wallet to withdraw or
+          manage this stream.
+        </p>
+      )}
+      {wallet.isConnected && !isSender && !isRecipient && (
+        <p className="mt-4 text-sm text-muted">
+          Connected wallet is neither the sender nor the recipient of this stream, so withdraw/cancel controls are
+          hidden.
+        </p>
       )}
     </div>
   );
