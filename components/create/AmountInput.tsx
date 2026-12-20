@@ -26,6 +26,7 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
   // Raw text for the decimals field so it can be cleared while typing; the
   // stored token.decimals is always an integer.
   const [decimalsText, setDecimalsText] = useState(String(token.decimals));
+  const [copied, setCopied] = useState(false);
 
   // Keep the text in sync when decimals change from outside (e.g. detection).
   useEffect(() => {
@@ -131,6 +132,24 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
               <p id="token-contract-error" className="mt-1.5 text-xs text-danger">
                 {contractIdError}
               </p>
+            )}
+            {isValidStellarAddress(token.contractId, "contract") && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span className="font-medium text-white">{token.symbol || "Token"}</span>
+                <code className="break-all font-mono">{token.contractId}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard
+                      ?.writeText(token.contractId)
+                      .then(() => setCopied(true))
+                      .catch(() => setCopied(false));
+                  }}
+                  className="rounded border border-border px-2 py-0.5"
+                >
+                  {copied ? "Copied" : "Copy address"}
+                </button>
+              </div>
             )}
             {detection === "checking" && (
               <p className="mt-1.5 text-xs text-muted">Reading token details from the contract…</p>
