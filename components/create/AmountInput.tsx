@@ -38,6 +38,10 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
   onTokenChangeRef.current = onTokenChange;
   const onLookupChangeRef = useRef(onLookupChange);
   onLookupChangeRef.current = onLookupChange;
+  // The address the form currently holds. A lookup that resolves for any other address is
+  // stale (two lookups can finish out of order) and must not touch the form.
+  const currentContractRef = useRef(token.contractId);
+  currentContractRef.current = token.contractId;
 
   // Read symbol/decimals from the token contract. Typing decimals by hand is
   // error-prone, and a wrong value silently mis-scales the deposit by 10^n.
@@ -52,7 +56,7 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
     setDetection("checking");
     onLookupChangeRef.current?.(true);
     lookupTokenInfo(token.contractId).then(({ token: info, detected, failed }) => {
-      if (cancelled) return;
+      if (cancelled || info.contractId !== currentContractRef.current) return;
       if (detected) onTokenChangeRef.current(info);
       setDetection(detected ? "detected" : failed ? "failed" : "manual");
       onLookupChangeRef.current?.(false);
