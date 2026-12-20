@@ -1,5 +1,6 @@
 "use client";
 
+import type { ClipboardEvent } from "react";
 import { isValidRecipientAddress } from "@/lib/stellar";
 import { checkRecipientNotSender } from "@/lib/validation";
 
@@ -22,6 +23,21 @@ export function RecipientInput({ value, onChange, senderAddress = null }: Recipi
   const hasError = showAddressError || showSelfError;
   const messageId = "recipient-error";
 
+  // Browsers keep line breaks and spaces copied along with an address. Strip them at the paste
+  // boundary and insert only the trimmed text, leaving the characters inside the address (and
+  // their case, which the checksum depends on) exactly as they were copied.
+  function handlePaste(e: ClipboardEvent<HTMLInputElement>) {
+    const pasted = e.clipboardData?.getData("text") ?? "";
+    const cleaned = pasted.trim();
+    if (cleaned === pasted) return;
+
+    e.preventDefault();
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    onChange(input.value.slice(0, start) + cleaned + input.value.slice(end));
+  }
+
   return (
     <div>
       <label className="label" htmlFor="recipient">
@@ -32,6 +48,7 @@ export function RecipientInput({ value, onChange, senderAddress = null }: Recipi
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value.trim())}
+        onPaste={handlePaste}
         placeholder="G..."
         spellCheck={false}
         autoComplete="off"
