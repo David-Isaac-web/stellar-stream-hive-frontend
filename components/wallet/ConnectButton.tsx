@@ -24,6 +24,7 @@ import {
 export function ConnectButton() {
   const wallet = useWallet();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -107,6 +108,32 @@ export function ConnectButton() {
             className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-surface p-1 shadow-xl outline-none"
           >
             <div className="px-3 py-2 text-xs text-muted">{wallet.network ?? WALLET_UNKNOWN_NETWORK}</div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                // Confirm in this menu; if the clipboard is blocked, show the full address to copy by hand.
+                navigator.clipboard
+                  .writeText(wallet.publicKey ?? "")
+                  .then(() => setCopyState("copied"))
+                  .catch(() => setCopyState("failed"));
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-background"
+            >
+              {copyState === "copied" ? "Address copied" : "Copy address"}
+            </button>
+            {copyState === "failed" && (
+              <div role="status" className="px-3 pb-2 text-xs text-warning">
+                Couldn&apos;t copy automatically. Select and copy the address:
+                <input
+                  readOnly
+                  value={wallet.publicKey ?? ""}
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label="Full wallet address"
+                  className="input-field mt-1 w-full font-mono text-xs"
+                />
+              </div>
+            )}
             <button
               type="button"
               role="menuitem"
