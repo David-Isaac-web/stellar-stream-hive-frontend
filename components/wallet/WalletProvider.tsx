@@ -73,7 +73,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
     }
   }, []);
 
-  const connect = useCallback(async () => {
+  const performConnect = useCallback(async () => {
     manuallyDisconnectedRef.current = false;
     setIsConnecting(true);
     setError(null);
@@ -124,6 +124,18 @@ export function WalletProvider({ children }: WalletProviderProps) {
       setIsConnecting(false);
     }
   }, []);
+
+  // Two controls calling connect while a request is pending share that one request, so
+  // Freighter shows a single permission prompt and both callers see the same outcome.
+  const connectInFlightRef = useRef<Promise<void> | null>(null);
+  const connect = useCallback((): Promise<void> => {
+    if (connectInFlightRef.current) return connectInFlightRef.current;
+    const request = performConnect().finally(() => {
+      connectInFlightRef.current = null;
+    });
+    connectInFlightRef.current = request;
+    return request;
+  }, [performConnect]);
 
   const disconnect = useCallback(() => {
     manuallyDisconnectedRef.current = true;
