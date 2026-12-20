@@ -22,6 +22,9 @@ export type WalletContextValue = UseWalletResult;
 
 export const WalletContext = createContext<WalletContextValue | null>(null);
 
+const WALLET_ACCESS_REVOKED_ERROR =
+  'Site access was revoked in Freighter. Connect again and approve access to continue.';
+
 export interface WalletProviderProps {
   children: ReactNode;
 }
@@ -145,6 +148,15 @@ export function WalletProvider({ children }: WalletProviderProps) {
         }
       }
 
+      if (!currentAddress && publicKey) {
+        // Freighter no longer reports an account: access was revoked. Forget the old account
+        // and tell the user how to get back (the connect button is shown with this message).
+        setPublicKey(null);
+        setNetwork(null);
+        setError(WALLET_ACCESS_REVOKED_ERROR);
+        return;
+      }
+
       if (currentAddress !== publicKey || currentNetwork !== network) {
         setPublicKey(currentAddress);
         setNetwork(currentNetwork);
@@ -235,7 +247,11 @@ export function WalletProvider({ children }: WalletProviderProps) {
 
       if (freighter?.watchAccount) {
         unsubscribeAccount = freighter.watchAccount((address) => {
-          if (address !== publicKey) {
+          if (!address) {
+            setPublicKey(null);
+            setNetwork(null);
+            setError(WALLET_ACCESS_REVOKED_ERROR);
+          } else if (address !== publicKey) {
             setPublicKey(address);
           }
         });
