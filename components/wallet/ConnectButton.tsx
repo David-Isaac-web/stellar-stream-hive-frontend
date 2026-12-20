@@ -53,9 +53,19 @@ export function ConnectButton() {
 
   useEffect(() => {
     if (menuOpen) {
+      // Only one of the wallet menu and the navigation drawer may be open: tell the other to close.
+      window.dispatchEvent(new CustomEvent("hive:overlay-open", { detail: "wallet" }));
       menuRef.current?.focus();
     }
   }, [menuOpen]);
+
+  useEffect(() => {
+    const onOverlayOpen = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== "wallet") setMenuOpen(false);
+    };
+    window.addEventListener("hive:overlay-open", onOverlayOpen);
+    return () => window.removeEventListener("hive:overlay-open", onOverlayOpen);
+  }, []);
 
   if (wallet.isDetecting) {
     return (
