@@ -1,8 +1,10 @@
 "use client";
 
 import { formatDistanceStrict } from "date-fns";
-import { formatBaseUnits, formatRateFromBaseUnits } from "@/lib/format";
+import { formatBaseUnits, formatNumber, formatRateFromBaseUnits } from "@/lib/format";
 import { checkAmount } from "@/lib/validation";
+import { dateToEstimatedLedger } from "@/lib/streaming";
+import type { LedgerSnapshot } from "@/lib/stellar";
 import type { TokenInfo } from "@/types";
 
 export interface StreamPreviewProps {
@@ -11,10 +13,12 @@ export interface StreamPreviewProps {
   startDate: Date;
   endDate: Date;
   recipient: string;
+  /** Latest ledger reference. When given, the estimated start and end ledgers are shown. */
+  ledgerReference?: LedgerSnapshot | null;
 }
 
 /** Live-updating summary of what the configured stream will do, before submission. */
-export function StreamPreview({ amount, token, startDate, endDate, recipient }: StreamPreviewProps) {
+export function StreamPreview({ amount, token, startDate, endDate, recipient, ledgerReference = null }: StreamPreviewProps) {
   const durationSeconds = (endDate.getTime() - startDate.getTime()) / 1000;
   const amountCheck = checkAmount(amount, token.decimals);
   const hasValidInputs = amountCheck.ok && durationSeconds > 0 && Boolean(token.symbol);
@@ -47,6 +51,18 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient }: 
           value={formatBaseUnits(totalAmount, token.decimals, { grouped: true }) + ` ${token.symbol}`}
         />
         <SummaryRow label="Duration" value={durationLabel} />
+        {ledgerReference && (
+          <>
+            <SummaryRow
+              label="Start ledger (estimated)"
+              value={`≈ ${formatNumber(dateToEstimatedLedger(startDate, { ledger: ledgerReference.ledger, timestampMs: ledgerReference.timestampMs }))}`}
+            />
+            <SummaryRow
+              label="End ledger (estimated)"
+              value={`≈ ${formatNumber(dateToEstimatedLedger(endDate, { ledger: ledgerReference.ledger, timestampMs: ledgerReference.timestampMs }))}`}
+            />
+          </>
+        )}
       </div>
     </div>
   );
