@@ -15,7 +15,7 @@ export interface AmountInputProps {
   onLookupChange?: (isLooking: boolean) => void;
 }
 
-type Detection = "idle" | "checking" | "detected" | "manual";
+type Detection = "idle" | "checking" | "detected" | "manual" | "failed";
 
 const XLM_TOKEN: TokenInfo = { contractId: nativeTokenContractId(), symbol: "XLM", decimals: 7 };
 
@@ -51,10 +51,10 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
     let cancelled = false;
     setDetection("checking");
     onLookupChangeRef.current?.(true);
-    lookupTokenInfo(token.contractId).then(({ token: info, detected }) => {
+    lookupTokenInfo(token.contractId).then(({ token: info, detected, failed }) => {
       if (cancelled) return;
       if (detected) onTokenChangeRef.current(info);
-      setDetection(detected ? "detected" : "manual");
+      setDetection(detected ? "detected" : failed ? "failed" : "manual");
       onLookupChangeRef.current?.(false);
     });
     return () => {
@@ -161,8 +161,14 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
             )}
             {detection === "manual" && (
               <p className="mt-1.5 text-xs text-warning">
-                Couldn&apos;t read this token&apos;s details. Enter the symbol and decimals yourself and double-check
+                This contract answered, but without a usable symbol or decimals. Enter them yourself and double-check
                 the decimals — a wrong value changes how much is deposited.
+              </p>
+            )}
+            {detection === "failed" && (
+              <p className="mt-1.5 text-xs text-warning" role="status">
+                Couldn&apos;t reach the network to read this token, so its details are unknown. This can be retried:
+                check your connection and re-enter the contract ID, or enter the symbol and decimals yourself.
               </p>
             )}
           </div>
