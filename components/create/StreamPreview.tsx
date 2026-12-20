@@ -11,10 +11,12 @@ export interface StreamPreviewProps {
   startDate: Date;
   endDate: Date;
   recipient: string;
+  /** Optional cliff. When set it is the first claim milestone; otherwise the start is. */
+  cliffDate?: Date | null;
 }
 
 /** Live-updating summary of what the configured stream will do, before submission. */
-export function StreamPreview({ amount, token, startDate, endDate, recipient }: StreamPreviewProps) {
+export function StreamPreview({ amount, token, startDate, endDate, recipient, cliffDate = null }: StreamPreviewProps) {
   const durationSeconds = (endDate.getTime() - startDate.getTime()) / 1000;
   const amountCheck = checkAmount(amount, token.decimals);
   const hasValidInputs = amountCheck.ok && durationSeconds > 0 && Boolean(token.symbol);
@@ -47,6 +49,9 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient }: 
           value={formatBaseUnits(totalAmount, token.decimals, { grouped: true }) + ` ${token.symbol}`}
         />
         <SummaryRow label="Duration" value={durationLabel} />
+        <SummaryRow label="Starts" value={startDate.toLocaleString()} />
+        {cliffDate && <SummaryRow label="Cliff (first claim)" value={cliffDate.toLocaleString()} />}
+        {!cliffDate && <SummaryRow label="First claim" value={`${startDate.toLocaleString()} (the start)`} />}
       </div>
     </div>
   );

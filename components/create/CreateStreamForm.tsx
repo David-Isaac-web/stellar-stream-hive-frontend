@@ -443,6 +443,7 @@ function CreateStreamFields({ onReset }: { onReset: () => void }) {
       )}
 
       <StreamPreview
+        cliffDate={cliffDate}
         recipient={recipient}
         amount={amount}
         token={token}
