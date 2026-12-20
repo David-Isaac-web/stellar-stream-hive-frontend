@@ -179,6 +179,17 @@ export function ScheduleInput({
               onChange={(e) => e.target.value && onCliffDateChange(new Date(e.target.value))}
               className="input-field"
             />
+            <button
+              type="button"
+              onClick={() => {
+                // Only the cliff is cleared; start and end are left as they are.
+                setHasCliff(false);
+                onCliffDateChange(null);
+              }}
+              className="mt-2 rounded-lg border border-border px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary/50 hover:text-primary"
+            >
+              Clear cliff
+            </button>
             {cliffDate && cliffDate.getTime() >= startDate.getTime() && (
               <p className="mt-1 text-xs text-muted" data-testid="cliff-delay">
                 Cliff delay: {formatDistanceStrict(cliffDate, startDate)} after the start
