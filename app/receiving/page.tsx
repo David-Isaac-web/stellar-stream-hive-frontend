@@ -172,9 +172,20 @@ export default function ReceivingPage() {
         results.push({ streamId: stream.id, hash: null, error: message });
       }
     }
+    // Results are committed to state before the refetch below, and nothing
+    // in the refresh path (triggered here, by the manual Refresh button, or
+    // by the background stale-tab refetch in useStreams) touches
+    // withdrawAllResults/withdrawAllStatus, so the panel stays on screen
+    // while the list updates. A failed refetch shouldn't erase a
+    // already-reported withdraw outcome, so it's isolated in its own catch.
     setWithdrawAllResults(results);
     setWithdrawAllStatus("done");
-    await refetch();
+    try {
+      await refetch();
+    } catch {
+      // Swallow: the withdraw-all outcome above is still valid and shown;
+      // the list will pick up the latest state on the next successful refresh.
+    }
   }
 
   function stopWithdrawAll() {

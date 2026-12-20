@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useWallet } from "@/hooks/useWallet";
 import { StreamCard } from "@/components/stream/StreamCard";
@@ -13,21 +13,18 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Spinner } from "@/components/ui/Spinner";
 import {
-  countByFilter,
-  filterStreams,
-  parseStreamListParams,
-  searchStreams,
-  sortStreams,
+  nextEndingStreamId,
   streamListParamsToSearchParams,
-  type StreamFilter,
-  type StreamSort,
 } from "@/lib/streamList";
+import { useStreamListPage } from "@/hooks/useStreamListPage";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { formatTokenAmount } from "@/lib/format";
-import { groupOutgoingByToken } from "@/lib/outgoingTotals";
+import { groupOutgoingByToken, groupScheduledByToken } from "@/lib/outgoingTotals";
 
 export default function SendingPage() {
   const wallet = useWallet();
+  const pathname = usePathname();
+  const router = useRouter();
   const {
     streams,
     isLoading,
@@ -75,6 +72,11 @@ export default function SendingPage() {
   const outgoingByToken = groupOutgoingByToken(activeStreams);
   const hasSingleToken = outgoingByToken.length === 1;
   const totalsScopeLabel = isFiltered ? "Filtered total (current view)" : "Total outgoing commitment (full wallet)";
+
+  const scheduledByToken = groupScheduledByToken(streams);
+  const hasSingleScheduledToken = scheduledByToken.length === 1;
+
+  const highlightedStreamId = nextEndingStreamId(streams);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -130,6 +132,32 @@ export default function SendingPage() {
                 ))}
               </ul>
             </div>
+          )}
+          {!isLoading && !error && scheduledByToken.length > 0 && (
+            hasSingleScheduledToken ? (
+              <div className="card px-5 py-3 text-right">
+                <p className="text-xs text-muted">Scheduled (not yet started)</p>
+                <p className="mono-tabular text-xl font-bold text-accent">
+                  {formatTokenAmount(
+                    scheduledByToken[0]?.amount ?? 0n,
+                    scheduledByToken[0]?.symbol ?? "",
+                    scheduledByToken[0]?.decimals ?? 7,
+                    4
+                  )}
+                </p>
+              </div>
+            ) : (
+              <div className="card px-5 py-3 text-right">
+                <p className="text-xs text-muted">Scheduled (per token)</p>
+                <ul className="mt-1 space-y-0.5">
+                  {scheduledByToken.map((group) => (
+                    <li key={group.contractId} className="mono-tabular text-sm font-bold text-accent">
+                      {formatTokenAmount(group.amount, group.symbol, group.decimals, 4)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
           )}
         </div>
       </div>
@@ -189,8 +217,16 @@ export default function SendingPage() {
               <StreamCard
                 stream={stream}
                 role="sender"
+                isNextToEnd={stream.id === highlightedStreamId}
                 actions={
-                  <CancelButton
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/streams/new?recipient=${encodeURIComponent(stream.recipient)}`}
+                      className="text-sm font-medium text-accent hover:underline"
+                    >
+                      New stream to recipient
+                    </Link>
+                    <CancelButton
                     streamId={stream.id}
                     senderAddress={stream.sender}
                     connectedAddress={wallet.publicKey}
@@ -206,7 +242,8 @@ export default function SendingPage() {
                     tokenSymbol={stream.token.symbol}
                     tokenDecimals={stream.token.decimals}
                     onCancelled={refetch}
-                  />
+                    />
+                  </div>
                 }
               />
             </li>
