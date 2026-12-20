@@ -158,7 +158,7 @@ export function CancelButton({
         return;
       }
       setError(describeFreighterError(err));
-      setStatus("error");
+      setStatus("confirming");
     }
   }
 
