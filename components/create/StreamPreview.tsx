@@ -52,7 +52,12 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, cl
         <SummaryRow label="Starts" value={startDate.toLocaleString()} />
         {cliffDate && <SummaryRow label="Cliff (first claim)" value={cliffDate.toLocaleString()} />}
         {!cliffDate && <SummaryRow label="First claim" value={`${startDate.toLocaleString()} (the start)`} />}
+        <SummaryRow label="Last accrual" value={endDate.toLocaleString()} />
       </div>
+      <p className="mt-3 text-xs text-muted">
+        Funds stop accruing at the end date. That is the last accrual, not the last withdrawal: the recipient can
+        claim whatever has accrued at any time after the end.
+      </p>
     </div>
   );
 }
