@@ -27,6 +27,8 @@ export function ConnectButton() {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const connectRef = useRef<HTMLButtonElement>(null);
+  const focusConnectRef = useRef(false);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -57,6 +59,15 @@ export function ConnectButton() {
       menuRef.current?.focus();
     }
   }, [menuOpen]);
+
+  // After a disconnect the account button is replaced by the connect button; move focus to it so
+  // keyboard users are not left on a removed element and can activate it again right away.
+  useEffect(() => {
+    if (!wallet.isConnected && focusConnectRef.current) {
+      focusConnectRef.current = false;
+      connectRef.current?.focus();
+    }
+  }, [wallet.isConnected]);
 
   if (wallet.isDetecting) {
     return (
@@ -138,6 +149,7 @@ export function ConnectButton() {
               type="button"
               role="menuitem"
               onClick={() => {
+                focusConnectRef.current = true;
                 wallet.disconnect();
                 setMenuOpen(false);
               }}
@@ -153,7 +165,7 @@ export function ConnectButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button type="button" onClick={wallet.connect} disabled={wallet.isConnecting} className="btn-primary text-sm">
+      <button ref={connectRef} type="button" onClick={wallet.connect} disabled={wallet.isConnecting} className="btn-primary text-sm">
         {wallet.isConnecting ? (
           <>
             <Spinner size="sm" decorative /> {WALLET_CONNECTING}
