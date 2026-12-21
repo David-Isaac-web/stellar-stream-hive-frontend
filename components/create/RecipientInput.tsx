@@ -3,7 +3,8 @@
 import type { ClipboardEvent } from "react";
 import { isValidRecipientAddress } from "@/lib/stellar";
 import { checkRecipientNotSender } from "@/lib/validation";
-import { RecipientPicker } from "@/components/create/RecipientPicker";
+import { getAllNicknames } from "@/lib/addressBook";
+import { shortenAddress } from "@/lib/format";
 
 export interface RecipientInputProps {
   value: string;
@@ -23,6 +24,11 @@ export function RecipientInput({ value, onChange, senderAddress = null }: Recipi
   const showSelfError = touched && isValidAddress && !selfCheck.ok;
   const hasError = showAddressError || showSelfError;
   const messageId = "recipient-error";
+  // Saved recipients. Two entries may share a nickname, so each is keyed and picked by
+  // its address, and the address is shown to tell them apart.
+  const saved = Object.entries(getAllNicknames()).sort(
+    ([addrA, nameA], [addrB, nameB]) => nameA.localeCompare(nameB) || addrA.localeCompare(addrB)
+  );
 
   // Browsers keep line breaks and spaces copied along with an address. Strip them at the paste
   // boundary and insert only the trimmed text, leaving the characters inside the address (and
@@ -68,7 +74,24 @@ export function RecipientInput({ value, onChange, senderAddress = null }: Recipi
         </p>
       )}
       {touched && isValid && <p className="mt-1.5 text-xs text-primary">Valid Stellar address.</p>}
-      <RecipientPicker onSelect={onChange} />
+      {saved.length > 0 && (
+        <div role="group" aria-label="Saved recipients" className="mt-2 flex flex-wrap gap-2" suppressHydrationWarning>
+          {saved.map(([address, nickname]) => (
+            <button
+              key={address}
+              type="button"
+              aria-pressed={value === address}
+              onClick={() => onChange(address)}
+              className={`rounded-lg border px-3 py-1 text-xs transition-colors ${
+                value === address ? "border-primary bg-primary/15 text-primary" : "border-border text-muted hover:border-primary/50"
+              }`}
+            >
+              <span className="font-medium">{nickname}</span>{" "}
+              <span className="font-mono">{shortenAddress(address, 6, 6)}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
