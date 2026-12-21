@@ -7,6 +7,7 @@ import { RecipientInput } from "@/components/create/RecipientInput";
 import { AmountInput } from "@/components/create/AmountInput";
 import { ScheduleInput } from "@/components/create/ScheduleInput";
 import { StreamPreview } from "@/components/create/StreamPreview";
+import { useLedgerSnapshot } from "@/hooks/useLedgerSnapshot";
 import { Spinner } from "@/components/ui/Spinner";
 import {
   fetchLatestLedgerSnapshot,
@@ -42,6 +43,8 @@ export function CreateStreamForm() {
 
 function CreateStreamFields({ onReset }: { onReset: () => void }) {
   const wallet = useWallet();
+  // The same estimate the schedule fields use, so the preview and the dates agree.
+  const { snapshot: ledgerSnapshot } = useLedgerSnapshot();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -443,7 +446,7 @@ function CreateStreamFields({ onReset }: { onReset: () => void }) {
       )}
 
       <StreamPreview
-        cliffDate={cliffDate}
+        ledgerReference={ledgerSnapshot}
         recipient={recipient}
         amount={amount}
         token={token}
