@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAsync } from "@/hooks/useAsync";
 import { fetchStreamsByRecipient, fetchStreamsBySender, isApiConfigured } from "@/lib/api";
 import type { Stream } from "@/types";
@@ -11,6 +11,8 @@ export interface UseStreamsResult {
   streams: Stream[];
   isLoading: boolean;
   isLoadingMore: boolean;
+  /** True while a refetch runs after the first load; existing rows stay visible. */
+  isRefreshing: boolean;
   error: string | null;
   apiConfigured: boolean;
   /** Time (ms) of the last successful fetch for the current address and role, or null if none yet. */
@@ -43,6 +45,10 @@ export function useStreams(address: string | null, role: StreamRole): UseStreams
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  // Whether this address and role have loaded once: the first load uses the placeholder (isLoading),
+  // later ones are background refreshes.
+  const hasLoadedRef = useRef(false);
 
   const load = useCallback(
     async (isStale: () => boolean = () => false) => {
@@ -52,23 +58,28 @@ export function useStreams(address: string | null, role: StreamRole): UseStreams
         return;
       }
 
-      setIsLoading(true);
+      if (hasLoadedRef.current) setIsRefreshing(true);
+      else setIsLoading(true);
       setError(null);
       try {
         const results =
           role === "sender" ? await fetchStreamsBySender(address) : await fetchStreamsByRecipient(address);
         if (isStale()) return;
         setStreams(results);
+        hasLoadedRef.current = true;
         setLastUpdatedAt(Date.now());
       } catch (err) {
         if (isStale()) return;
         // A failed page rejects the whole request, so we never keep a partial list around.
         setError(err instanceof Error ? err.message : "Failed to load streams.");
-        setStreams([]);
+        if (!hasLoadedRef.current) setStreams([]); // a failed background refresh keeps the rows it has
         setTotal(null);
         setHasMore(false);
       } finally {
-        if (!isStale()) setIsLoading(false);
+        if (!isStale()) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     [address, role]
@@ -78,6 +89,7 @@ export function useStreams(address: string | null, role: StreamRole): UseStreams
     let ignore = false;
     // A different address or role is a different list, so its freshness starts over.
     setLastUpdatedAt(null);
+    hasLoadedRef.current = false;
     load(() => ignore);
     return () => {
       ignore = true;
@@ -117,5 +129,5 @@ export function useStreams(address: string | null, role: StreamRole): UseStreams
 
   const refetch = useCallback(() => load(), [load]);
 
-  return { streams, isLoading, error, apiConfigured: isApiConfigured(), lastUpdatedAt, refetch };
+  return { streams, isLoading, isRefreshing, error, apiConfigured: isApiConfigured(), lastUpdatedAt, refetch };
 }

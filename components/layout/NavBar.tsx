@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { NetworkBadge } from "@/components/wallet/NetworkBadge";
 import { NETWORK_NOTICE_LABEL } from "@/lib/stellar";
+import { getCurrentTheme, setTheme, subscribeToThemeChanges, type Theme } from "@/lib/theme";
 
 const LINKS = [
   { href: "/streams/new", label: "Create Stream" },
@@ -21,6 +22,10 @@ export function NavBar() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL;
+  // On nested routes (for example /streams/new/...) the section's link keeps an active state:
+  // "page" for the exact route, "true" for a route inside it.
+  const currentFor = (href: string): "page" | "true" | undefined =>
+    pathname === href ? "page" : pathname.startsWith(`${href}/`) ? "true" : undefined;
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -78,9 +83,9 @@ export function NavBar() {
             <Link
               key={link.href}
               href={link.href}
-              aria-current={pathname === link.href ? "page" : undefined}
+              aria-current={currentFor(link.href)}
               className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-                pathname === link.href ? "bg-surface text-white" : "text-muted hover:text-white"
+                currentFor(link.href) ? "bg-surface text-white" : "text-muted hover:text-white"
               }`}
             >
               {link.label}
@@ -100,6 +105,18 @@ export function NavBar() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              const next: Theme = theme === "dark" ? "light" : "dark";
+              setTheme(next);
+              setThemeState(next);
+            }}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-xs text-muted hover:text-white"
+          >
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
           <NetworkBadge />
           <ConnectButton />
           <button
@@ -131,9 +148,9 @@ export function NavBar() {
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              aria-current={pathname === link.href ? "page" : undefined}
+              aria-current={currentFor(link.href)}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                pathname === link.href ? "bg-surface text-white" : "text-muted hover:text-white"
+                currentFor(link.href) ? "bg-surface text-white" : "text-muted hover:text-white"
               }`}
             >
               {link.label}
