@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addDays } from "date-fns";
+import { addDays, formatDistanceStrict } from "date-fns";
 import { fetchLatestLedgerSnapshot, type LedgerSnapshot } from "@/lib/stellar";
 import { dateToEstimatedLedger } from "@/lib/streaming";
 import { ONE_DAY_MS } from "@/lib/constants";
@@ -121,6 +121,17 @@ export function ScheduleInput({
 
   const utcOffset = isMounted ? formatUtcOffset(startDate) : null;
 
+  // "Start now": move the start to the current time, then keep the end after it and the
+  // cliff inside the schedule, so the order checks below stay satisfied.
+  function startNow() {
+    const now = new Date();
+    onStartDateChange(now);
+    if (endDate.getTime() <= now.getTime()) {
+      onEndDateChange(new Date(now.getTime() + Math.max(endDate.getTime() - startDate.getTime(), ONE_DAY_MS)));
+    }
+    if (cliffDate && cliffDate.getTime() < now.getTime()) onCliffDateChange(now);
+  }
+
   function ledgerLabel(date: Date): string {
     if (!reference) return "";
     const ledger = dateToEstimatedLedger(date, { ledger: reference.ledger, timestampMs: reference.timestampMs });
@@ -141,7 +152,13 @@ export function ScheduleInput({
             onChange={(e) => applyLocalValue("start", e.target.value, onStartDateChange)}
             className="input-field"
           />
-          {renderTimeNotice("start", startDate, onStartDateChange)}
+          <button
+            type="button"
+            onClick={startNow}
+            className="mt-2 rounded-lg border border-border px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary/50 hover:text-primary"
+          >
+            Start now
+          </button>
           <p className="mt-1 text-xs text-muted">{ledgerLabel(startDate)}</p>
         </div>
         <div>
@@ -207,7 +224,22 @@ export function ScheduleInput({
               onChange={(e) => applyLocalValue("cliff", e.target.value, onCliffDateChange)}
               className="input-field"
             />
-            {cliffDate && renderTimeNotice("cliff", cliffDate, onCliffDateChange)}
+            <button
+              type="button"
+              onClick={() => {
+                // Only the cliff is cleared; start and end are left as they are.
+                setHasCliff(false);
+                onCliffDateChange(null);
+              }}
+              className="mt-2 rounded-lg border border-border px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary/50 hover:text-primary"
+            >
+              Clear cliff
+            </button>
+            {cliffDate && cliffDate.getTime() >= startDate.getTime() && (
+              <p className="mt-1 text-xs text-muted" data-testid="cliff-delay">
+                Cliff delay: {formatDistanceStrict(cliffDate, startDate)} after the start
+              </p>
+            )}
             {cliffDate && <p className="mt-1 text-xs text-muted">{ledgerLabel(cliffDate)}</p>}
           </div>
         )}
