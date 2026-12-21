@@ -344,6 +344,11 @@ function CreateStreamFields({ onReset }: { onReset: () => void }) {
               )}
             </button>
           </div>
+          {isBusy && (
+            <p role="status" className="text-sm text-muted">
+              Transaction pending — the details above stay unchanged until the network confirms it.
+            </p>
+          )}
         </div>
       ) : (
         <div className="card space-y-6">
