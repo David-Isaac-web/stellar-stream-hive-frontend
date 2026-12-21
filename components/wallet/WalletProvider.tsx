@@ -22,8 +22,17 @@ export type WalletContextValue = UseWalletResult;
 
 export const WalletContext = createContext<WalletContextValue | null>(null);
 
-const WALLET_ACCESS_REVOKED_ERROR =
-  'Site access was revoked in Freighter. Connect again and approve access to continue.';
+/** Written when the user disconnects, so other open tabs of this origin disconnect too. */
+const DISCONNECT_KEY = 'stellar-stream-hive:wallet-disconnect';
+
+/** Storage can throw (blocked cookies, private mode, quota); the wallet UI must work without it. */
+function safeSetItem(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable: disconnect still works in this tab, it just is not shared.
+  }
+}
 
 export interface WalletProviderProps {
   children: ReactNode;
@@ -39,6 +48,8 @@ export function WalletProvider({ children }: WalletProviderProps) {
   const [hydrated, setHydrated] = useState(false);
   const watcherRef = useRef<(() => void) | null>(null);
   const networkRef = useRef<string | null>(null);
+  // True after a manual disconnect, so a tab refresh does not silently reconnect the account.
+  const manuallyDisconnectedRef = useRef(false);
 
   const checkFreighterInstalled = useCallback(async () => {
     try {
@@ -62,7 +73,8 @@ export function WalletProvider({ children }: WalletProviderProps) {
     }
   }, []);
 
-  const connect = useCallback(async () => {
+  const performConnect = useCallback(async () => {
+    manuallyDisconnectedRef.current = false;
     setIsConnecting(true);
     setError(null);
     try {
@@ -113,7 +125,21 @@ export function WalletProvider({ children }: WalletProviderProps) {
     }
   }, []);
 
+  // Two controls calling connect while a request is pending share that one request, so
+  // Freighter shows a single permission prompt and both callers see the same outcome.
+  const connectInFlightRef = useRef<Promise<void> | null>(null);
+  const connect = useCallback((): Promise<void> => {
+    if (connectInFlightRef.current) return connectInFlightRef.current;
+    const request = performConnect().finally(() => {
+      connectInFlightRef.current = null;
+    });
+    connectInFlightRef.current = request;
+    return request;
+  }, [performConnect]);
+
   const disconnect = useCallback(() => {
+    manuallyDisconnectedRef.current = true;
+    safeSetItem(DISCONNECT_KEY, String(Date.now()));
     setPublicKey(null);
     setNetwork(null);
     setError(null);
@@ -124,6 +150,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
   }, []);
 
   const refreshWallet = useCallback(async () => {
+    if (manuallyDisconnectedRef.current) return;
     try {
       const freighter = (window as unknown as {
         freighter?: {
@@ -302,6 +329,35 @@ export function WalletProvider({ children }: WalletProviderProps) {
       watcherRef.current?.();
     };
   }, []);
+
+  // A disconnect in another tab of this origin clears the account here too.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== DISCONNECT_KEY || !event.newValue) return;
+      manuallyDisconnectedRef.current = true;
+      setPublicKey(null);
+      setNetwork(null);
+      setError(null);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // Returning to a tab can mean the user switched account (or revoked access) in Freighter
+  // meanwhile, so compare the wallet's address with ours and update dependent views if it differs.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isFreighterInstalled) return;
+    const reconcile = () => {
+      if (document.visibilityState === 'visible') void refreshWallet();
+    };
+    document.addEventListener('visibilitychange', reconcile);
+    window.addEventListener('focus', reconcile);
+    return () => {
+      document.removeEventListener('visibilitychange', reconcile);
+      window.removeEventListener('focus', reconcile);
+    };
+  }, [isFreighterInstalled, refreshWallet]);
 
   const value = useMemo<UseWalletResult>(
     () => {
