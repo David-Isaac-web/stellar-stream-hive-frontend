@@ -24,8 +24,11 @@ import {
 export function ConnectButton() {
   const wallet = useWallet();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const connectRef = useRef<HTMLButtonElement>(null);
+  const focusConnectRef = useRef(false);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -59,13 +62,14 @@ export function ConnectButton() {
     }
   }, [menuOpen]);
 
+  // After a disconnect the account button is replaced by the connect button; move focus to it so
+  // keyboard users are not left on a removed element and can activate it again right away.
   useEffect(() => {
-    const onOverlayOpen = (event: Event) => {
-      if ((event as CustomEvent<string>).detail !== "wallet") setMenuOpen(false);
-    };
-    window.addEventListener("hive:overlay-open", onOverlayOpen);
-    return () => window.removeEventListener("hive:overlay-open", onOverlayOpen);
-  }, []);
+    if (!wallet.isConnected && focusConnectRef.current) {
+      focusConnectRef.current = false;
+      connectRef.current?.focus();
+    }
+  }, [wallet.isConnected]);
 
   if (wallet.isDetecting) {
     return (
@@ -114,13 +118,40 @@ export function ConnectButton() {
             ref={menuRef}
             role="menu"
             tabIndex={-1}
-            className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-surface p-1 shadow-xl outline-none"
+            className="absolute right-0 z-20 mt-2 w-48 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-surface p-1 shadow-xl outline-none"
           >
-            <div className="px-3 py-2 text-xs text-muted">{wallet.network ?? WALLET_UNKNOWN_NETWORK}</div>
+            <div className="break-words px-3 py-2 text-xs text-muted">{wallet.network ?? WALLET_UNKNOWN_NETWORK}</div>
             <button
               type="button"
               role="menuitem"
               onClick={() => {
+                // Confirm in this menu; if the clipboard is blocked, show the full address to copy by hand.
+                navigator.clipboard
+                  .writeText(wallet.publicKey ?? "")
+                  .then(() => setCopyState("copied"))
+                  .catch(() => setCopyState("failed"));
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-background"
+            >
+              {copyState === "copied" ? "Address copied" : "Copy address"}
+            </button>
+            {copyState === "failed" && (
+              <div role="status" className="px-3 pb-2 text-xs text-warning">
+                Couldn&apos;t copy automatically. Select and copy the address:
+                <input
+                  readOnly
+                  value={wallet.publicKey ?? ""}
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label="Full wallet address"
+                  className="input-field mt-1 w-full font-mono text-xs"
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                focusConnectRef.current = true;
                 wallet.disconnect();
                 setMenuOpen(false);
               }}
@@ -136,15 +167,7 @@ export function ConnectButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={wallet.connect}
-        disabled={wallet.isConnecting}
-        aria-busy={wallet.isConnecting}
-        data-state={wallet.isConnecting ? "pending" : "ready"}
-        aria-label={wallet.isConnecting ? "Waiting for wallet permission" : undefined}
-        className="btn-primary text-sm"
-      >
+      <button ref={connectRef} type="button" onClick={wallet.connect} disabled={wallet.isConnecting} className="btn-primary text-sm">
         {wallet.isConnecting ? (
           <>
             <Spinner size="sm" decorative /> {WALLET_CONNECTING}
