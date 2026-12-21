@@ -29,6 +29,7 @@ import { describeFreighterError } from "@/lib/freighter";
 import { formatRateFromBaseUnits, stellarExpertTxUrl } from "@/lib/format";
 import { parseStreamPrefill, hasAnyPrefillValue } from "@/lib/createStreamPrefill";
 import { clearStreamDraft, loadStreamDraft, saveStreamDraft } from "@/lib/createStreamDraft";
+import { recordRecentRecipient } from "@/lib/recentRecipients";
 import type { TokenInfo } from "@/types";
 import { ONE_DAY_MS } from "@/lib/constants";
 
@@ -234,6 +235,8 @@ function CreateStreamFields({ onReset }: { onReset: () => void }) {
       setResult(created);
       setStatus("success");
       clearStreamDraft();
+      // Only a confirmed creation counts as a recent recipient.
+      recordRecentRecipient(recipient);
     } catch (err) {
       if (err instanceof TransactionTimeoutError) {
         setTimedOutHash(err.hash);
