@@ -86,9 +86,19 @@ export function StreamTimeline({
         </p>
       )}
       <div className="mt-2 flex justify-between text-xs text-muted">
-        <TimelineLabel label="Start" time={startTime} />
-        {cliffTime !== undefined && cliffLedger !== undefined && <TimelineLabel label="Cliff" time={cliffTime} />}
-        <TimelineLabel label="End" time={endTime} />
+        {cliffLedger === startLedger ? (
+          <TimelineLabel label="Start / Cliff" time={cliffTime ?? startTime} />
+        ) : (
+          <TimelineLabel label="Start" time={startTime} />
+        )}
+        {cliffLedger !== undefined &&
+          cliffLedger !== startLedger &&
+          cliffLedger !== endLedger && <TimelineLabel label="Cliff" time={cliffTime} />}
+        {cliffLedger === endLedger ? (
+          <TimelineLabel label="Cliff / End" time={cliffTime ?? endTime} />
+        ) : (
+          <TimelineLabel label="End" time={endTime} />
+        )}
       </div>
     </div>
   );
