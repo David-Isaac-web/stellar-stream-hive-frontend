@@ -20,7 +20,7 @@ export function NavBar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const drawerRef = useRef<HTMLElement>(null);
   const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL;
   // On nested routes (for example /streams/new/...) the section's link keeps an active state:
   // "page" for the exact route, "true" for a route inside it.
@@ -41,27 +41,25 @@ export function NavBar() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
 
-  // Resizing to the desktop layout while the drawer is open hides it: close it, and if focus was
-  // inside it, move focus to a visible desktop link instead of leaving it on a hidden control.
+  // Browser Back and Forward change the pathname without clicking a link in the drawer, so close
+  // it whenever the route changes; the active link then shows the new destination.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  // Opening the drawer closes the wallet menu (and the reverse), and focus moves into the drawer.
   useEffect(() => {
     if (!mobileOpen) return;
-    const query = window.matchMedia("(min-width: 768px)");
-    const onChange = () => {
-      if (!query.matches) return;
-      const drawer = document.getElementById(MOBILE_MENU_ID);
-      const focusWasInside = Boolean(drawer?.contains(document.activeElement)) || document.activeElement === toggleRef.current;
-      setMobileOpen(false);
-      if (focusWasInside) document.querySelector<HTMLElement>("header nav a")?.focus();
-    };
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
+    window.dispatchEvent(new CustomEvent("hive:overlay-open", { detail: "nav" }));
+    drawerRef.current?.querySelector<HTMLElement>("a")?.focus();
   }, [mobileOpen]);
 
-  // The saved theme is read after mount (the server cannot know it) and follows changes made in
-  // other open tabs.
   useEffect(() => {
-    setThemeState(getCurrentTheme());
-    return subscribeToThemeChanges(setThemeState);
+    const onOverlayOpen = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== "nav") setMobileOpen(false);
+    };
+    window.addEventListener("hive:overlay-open", onOverlayOpen);
+    return () => window.removeEventListener("hive:overlay-open", onOverlayOpen);
   }, []);
 
   return (
@@ -80,7 +78,7 @@ export function NavBar() {
           </span>
         )}
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {LINKS.map((link) => (
             <Link
               key={link.href}
@@ -125,7 +123,7 @@ export function NavBar() {
             ref={toggleRef}
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-muted hover:text-white md:hidden"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-muted hover:text-white lg:hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
             aria-controls={MOBILE_MENU_ID}
@@ -144,7 +142,7 @@ export function NavBar() {
       </div>
 
       {mobileOpen && (
-        <nav id={MOBILE_MENU_ID} className="flex flex-col gap-1 border-t border-border px-4 py-3 md:hidden">
+        <nav ref={drawerRef} id={MOBILE_MENU_ID} className="flex flex-col gap-1 border-t border-border px-4 py-3 lg:hidden">
           {LINKS.map((link) => (
             <Link
               key={link.href}
