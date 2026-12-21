@@ -15,7 +15,7 @@ export interface AmountInputProps {
   onLookupChange?: (isLooking: boolean) => void;
 }
 
-type Detection = "idle" | "checking" | "detected" | "manual";
+type Detection = "idle" | "checking" | "detected" | "manual" | "failed";
 
 const XLM_TOKEN: TokenInfo = { contractId: nativeTokenContractId(), symbol: "XLM", decimals: 7 };
 
@@ -26,6 +26,7 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
   // Raw text for the decimals field so it can be cleared while typing; the
   // stored token.decimals is always an integer.
   const [decimalsText, setDecimalsText] = useState(String(token.decimals));
+  const [copied, setCopied] = useState(false);
 
   // Keep the text in sync when decimals change from outside (e.g. detection).
   useEffect(() => {
@@ -37,6 +38,10 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
   onTokenChangeRef.current = onTokenChange;
   const onLookupChangeRef = useRef(onLookupChange);
   onLookupChangeRef.current = onLookupChange;
+  // The address the form currently holds. A lookup that resolves for any other address is
+  // stale (two lookups can finish out of order) and must not touch the form.
+  const currentContractRef = useRef(token.contractId);
+  currentContractRef.current = token.contractId;
 
   // Read symbol/decimals from the token contract. Typing decimals by hand is
   // error-prone, and a wrong value silently mis-scales the deposit by 10^n.
@@ -50,10 +55,10 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
     let cancelled = false;
     setDetection("checking");
     onLookupChangeRef.current?.(true);
-    lookupTokenInfo(token.contractId).then(({ token: info, detected }) => {
-      if (cancelled) return;
+    lookupTokenInfo(token.contractId).then(({ token: info, detected, failed }) => {
+      if (cancelled || info.contractId !== currentContractRef.current) return;
       if (detected) onTokenChangeRef.current(info);
-      setDetection(detected ? "detected" : "manual");
+      setDetection(detected ? "detected" : failed ? "failed" : "manual");
       onLookupChangeRef.current?.(false);
     });
     return () => {
@@ -144,6 +149,24 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
                 {contractIdError}
               </p>
             )}
+            {isValidStellarAddress(token.contractId, "contract") && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span className="font-medium text-white">{token.symbol || "Token"}</span>
+                <code className="break-all font-mono">{token.contractId}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard
+                      ?.writeText(token.contractId)
+                      .then(() => setCopied(true))
+                      .catch(() => setCopied(false));
+                  }}
+                  className="rounded border border-border px-2 py-0.5"
+                >
+                  {copied ? "Copied" : "Copy address"}
+                </button>
+              </div>
+            )}
             {detection === "checking" && (
               <p className="mt-1.5 text-xs text-muted" aria-live="polite">
                 Reading token details from the contract… (details of the previous token are cleared)
@@ -156,8 +179,14 @@ export function AmountInput({ amount, onAmountChange, token, onTokenChange, onLo
             )}
             {detection === "manual" && (
               <p className="mt-1.5 text-xs text-warning">
-                Couldn&apos;t read this token&apos;s details. Enter the symbol and decimals yourself and double-check
+                This contract answered, but without a usable symbol or decimals. Enter them yourself and double-check
                 the decimals — a wrong value changes how much is deposited.
+              </p>
+            )}
+            {detection === "failed" && (
+              <p className="mt-1.5 text-xs text-warning" role="status">
+                Couldn&apos;t reach the network to read this token, so its details are unknown. This can be retried:
+                check your connection and re-enter the contract ID, or enter the symbol and decimals yourself.
               </p>
             )}
           </div>

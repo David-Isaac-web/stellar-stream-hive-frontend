@@ -35,15 +35,34 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, le
   const rate = formatRateFromBaseUnits(totalAmount, durationSeconds, token.symbol, token.decimals);
   const durationLabel = formatDistanceStrict(endDate, startDate);
 
+  // Rates are floored to the token's smallest unit, so a positive rate can round to zero.
+  // Say so explicitly instead of showing "0", which reads as "nothing is paid".
+  const seconds = BigInt(Math.floor(durationSeconds));
+  const exact = {
+    perSecond: totalAmount / seconds,
+    perHour: (totalAmount * 3600n) / seconds,
+    perDay: (totalAmount * 86400n) / seconds,
+  };
+  const smallest = `${formatBaseUnits(1n, token.decimals)} ${token.symbol}`;
+  const shown = (key: keyof typeof exact): string =>
+    totalAmount > 0n && exact[key] === 0n ? `< ${smallest}` : rate[key];
+  const anyBelow = totalAmount > 0n && (exact.perSecond === 0n || exact.perHour === 0n || exact.perDay === 0n);
+
   return (
     <div className="card border-primary/20 bg-primary/5">
       <p className="text-sm text-muted">This stream will pay</p>
-      <p className="mono-tabular mt-1 text-2xl font-bold text-primary">{rate.perDay} / day</p>
+      <p className="mono-tabular mt-1 text-2xl font-bold text-primary">{shown("perDay")} / day</p>
       <div className="mt-4 grid grid-cols-3 gap-3 text-xs">
-        <RateStat label="Per second" value={rate.perSecond} />
-        <RateStat label="Per hour" value={rate.perHour} />
-        <RateStat label="Per day" value={rate.perDay} />
+        <RateStat label="Per second" value={shown("perSecond")} />
+        <RateStat label="Per hour" value={shown("perHour")} />
+        <RateStat label="Per day" value={shown("perDay")} />
       </div>
+      {anyBelow && (
+        <p className="mt-3 text-xs text-muted">
+          &quot;&lt; {smallest}&quot; means the rate is below the smallest unit this token can show per period. The
+          full amount is still paid out over the duration.
+        </p>
+      )}
       <div className="mt-4 space-y-1.5 border-t border-border pt-4 text-sm">
         <SummaryRow label="Recipient" value={recipient || "—"} mono />
         <SummaryRow

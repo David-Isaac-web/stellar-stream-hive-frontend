@@ -109,7 +109,7 @@ export interface TokenMetadataCache {
   /** Resolves display info for a token, never rejecting. */
   get(contractId: string): Promise<TokenInfo>;
   /** Like `get`, but also says whether the values were read from the contract. */
-  lookup(contractId: string): Promise<{ token: TokenInfo; detected: boolean }>;
+  lookup(contractId: string): Promise<{ token: TokenInfo; detected: boolean; failed?: boolean }>;
 }
 
 /**
@@ -135,9 +135,9 @@ export function createTokenMetadataCache(read: TokenReader, known: Record<string
   const resolved = new Map<string, TokenInfo>();
   const knownFields = new Map<string, KnownFields>();
   const lastAttemptAt = new Map<string, number>();
-  const inFlight = new Map<string, Promise<{ token: TokenInfo; detected: boolean }>>();
+  const inFlight = new Map<string, Promise<{ token: TokenInfo; detected: boolean; failed?: boolean }>>();
 
-  async function lookup(contractId: string): Promise<{ token: TokenInfo; detected: boolean }> {
+  async function lookup(contractId: string): Promise<{ token: TokenInfo; detected: boolean; failed?: boolean }> {
     const preset = known[contractId];
     if (preset) return { token: preset, detected: true };
 
@@ -165,10 +165,15 @@ export function createTokenMetadataCache(read: TokenReader, known: Record<string
 
     const request = (async () => {
       let raw: RawTokenMetadata | null = null;
+      // `failed` means the read itself did not work (RPC error or nothing returned), as opposed
+      // to the contract answering with missing or unusable fields.
+      let failed = false;
       try {
         raw = await read(contractId);
+        failed = raw === null;
       } catch {
         raw = null;
+        failed = true;
       }
       const result = toTokenInfoWithKnownFields(contractId, raw, fields ?? {});
       lastAttemptAt.set(contractId, Date.now());
@@ -178,7 +183,7 @@ export function createTokenMetadataCache(read: TokenReader, known: Record<string
       } else {
         knownFields.set(contractId, result.known);
       }
-      return { token: result.token, detected: result.detected };
+      return { token: result.token, detected: result.detected, failed: !result.detected && failed };
     })().finally(() => inFlight.delete(contractId));
 
     inFlight.set(contractId, request);
