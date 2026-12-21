@@ -19,6 +19,7 @@ export function NavBar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
   const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL;
 
   useEffect(() => {
@@ -34,6 +35,27 @@ export function NavBar() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
+
+  // Browser Back and Forward change the pathname without clicking a link in the drawer, so close
+  // it whenever the route changes; the active link then shows the new destination.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  // Opening the drawer closes the wallet menu (and the reverse), and focus moves into the drawer.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    window.dispatchEvent(new CustomEvent("hive:overlay-open", { detail: "nav" }));
+    drawerRef.current?.querySelector<HTMLElement>("a")?.focus();
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    const onOverlayOpen = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== "nav") setMobileOpen(false);
+    };
+    window.addEventListener("hive:overlay-open", onOverlayOpen);
+    return () => window.removeEventListener("hive:overlay-open", onOverlayOpen);
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur">
@@ -51,7 +73,7 @@ export function NavBar() {
           </span>
         )}
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {LINKS.map((link) => (
             <Link
               key={link.href}
@@ -84,7 +106,7 @@ export function NavBar() {
             ref={toggleRef}
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-muted hover:text-white md:hidden"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border p-2 text-muted hover:text-white lg:hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
             aria-controls={MOBILE_MENU_ID}
@@ -103,7 +125,7 @@ export function NavBar() {
       </div>
 
       {mobileOpen && (
-        <nav id={MOBILE_MENU_ID} className="flex flex-col gap-1 border-t border-border px-4 py-3 md:hidden">
+        <nav ref={drawerRef} id={MOBILE_MENU_ID} className="flex flex-col gap-1 border-t border-border px-4 py-3 lg:hidden">
           {LINKS.map((link) => (
             <Link
               key={link.href}

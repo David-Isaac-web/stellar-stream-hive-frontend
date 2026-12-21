@@ -56,6 +56,8 @@ export function ConnectButton() {
 
   useEffect(() => {
     if (menuOpen) {
+      // Only one of the wallet menu and the navigation drawer may be open: tell the other to close.
+      window.dispatchEvent(new CustomEvent("hive:overlay-open", { detail: "wallet" }));
       menuRef.current?.focus();
     }
   }, [menuOpen]);
@@ -174,6 +176,11 @@ export function ConnectButton() {
           WALLET_CONNECT_BUTTON
         )}
       </button>
+      {wallet.isConnecting && (
+        <span role="status" className="max-w-[220px] text-right text-xs text-muted">
+          Approve the request in your wallet. This control returns to normal when you answer.
+        </span>
+      )}
       {wallet.error && <span className="max-w-[220px] text-right text-xs text-danger">{wallet.error}</span>}
     </div>
   );
