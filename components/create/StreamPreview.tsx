@@ -24,9 +24,16 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, le
   const hasValidInputs = amountCheck.ok && durationSeconds > 0 && Boolean(token.symbol);
 
   if (!hasValidInputs || !amountCheck.ok) {
+    // Name what is missing instead of showing a rate of zero.
+    const missing: string[] = [];
+    if (amount.trim() === "") missing.push("an amount");
+    else if (!amountCheck.ok) missing.push(`a valid amount (${amountCheck.reason})`);
+    if (!token.symbol) missing.push("a token");
+    if (!(durationSeconds > 0)) missing.push("an end date after the start date");
     return (
-      <div className="card border-dashed text-sm text-muted">
-        Fill in a recipient, amount, and schedule to see a live preview of the stream rate.
+      <div className="card border-dashed text-sm text-muted" role="status">
+        <p>The rate preview appears once the stream is complete.</p>
+        {missing.length > 0 && <p className="mt-1">Still needed: {missing.join(", ")}.</p>}
       </div>
     );
   }
@@ -34,6 +41,9 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, le
   const totalAmount = amountCheck.baseUnits;
   const rate = formatRateFromBaseUnits(totalAmount, durationSeconds, token.symbol, token.decimals);
   const durationLabel = formatDistanceStrict(endDate, startDate);
+  // Duration and rate per ledger come from the same dates, so they always change together.
+  const durationLedgers = Math.max(1, Math.round(durationSeconds / AVERAGE_LEDGER_SECONDS));
+  const perLedger = formatTokenAmount(totalAmount / BigInt(durationLedgers), token.symbol, token.decimals, token.decimals);
 
   // Rates are floored to the token's smallest unit, so a positive rate can round to zero.
   // Say so explicitly instead of showing "0", which reads as "nothing is paid".
@@ -83,6 +93,10 @@ export function StreamPreview({ amount, token, startDate, endDate, recipient, le
           </>
         )}
       </div>
+      <p className="mt-3 text-xs text-muted">
+        Funds stop accruing at the end date. That is the last accrual, not the last withdrawal: the recipient can
+        claim whatever has accrued at any time after the end.
+      </p>
     </div>
   );
 }
